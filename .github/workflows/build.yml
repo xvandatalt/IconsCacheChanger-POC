@@ -9,20 +9,39 @@ on:
 
 jobs:
   build:
-    runs-on: macos-15-intel
+    runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install ldid
-        run: brew install ldid
+      - name: Install Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential fakeroot rsync curl git perl xz-utils zip unzip libxml2
+
+      - name: Setup Theos, Linux iOS Toolchain & SDKs
+        run: |
+          echo "THEOS=$HOME/theos" >> $GITHUB_ENV
+          git clone --depth=1 --recursive https://github.com/theos/theos.git "$HOME/theos"
+          mkdir -p "$HOME/theos/toolchain"
+          curl -fsSL "https://github.com/L1ghtmann/llvm-project/releases/latest/download/iOSToolchain-x86_64.tar.xz" | tar -xJf - -C "$HOME/theos/toolchain/"
+          curl -fsSL "https://github.com/theos/sdks/archive/refs/heads/master.zip" -o /tmp/sdks.zip
+          unzip -q /tmp/sdks.zip -d /tmp/sdks_extract
+          cp -R /tmp/sdks_extract/sdks-master/*.sdk "$HOME/theos/sdks/"
+          rm -rf /tmp/sdks.zip /tmp/sdks_extract
+          ls -la "$HOME/theos/sdks/"
 
       - name: Build & sign TrollStore IPA/TIPA
-        run: make ipa
+        run: |
+          export THEOS="$HOME/theos"
+          export PATH="$THEOS/toolchain/linux/iphone/bin:$THEOS/bin:$PATH"
+          make tipa
 
       - name: Verify embedded entitlements
-        run: ldid -e build/Payload/IconsCacheChanger.app/IconsCacheChanger
+        run: |
+          export PATH="$HOME/theos/toolchain/linux/iphone/bin:$HOME/theos/bin:$PATH"
+          ldid -e build/Payload/IconsCacheChanger.app/IconsCacheChanger
 
       - name: Upload IPA & TIPA artifacts
         uses: actions/upload-artifact@v4

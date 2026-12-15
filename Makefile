@@ -1,33 +1,23 @@
-APP_NAME := IconsCacheChanger
-BUNDLE_DIR := build/Payload/$(APP_NAME).app
-SDK_PATH := $(shell xcrun --sdk iphoneos --show-sdk-path)
-SOURCES := $(wildcard src/*.m)
+TARGET := iphone:clang:latest:14.0
+ARCHS = arm64
+FINALPACKAGE = 1
 
-.PHONY: all clean ipa
+include $(THEOS)/makefiles/common.mk
 
-all: ipa
+APPLICATION_NAME = IconsCacheChanger
 
-ipa:
+IconsCacheChanger_FILES = $(wildcard src/*.m)
+IconsCacheChanger_FRAMEWORKS = UIKit Foundation CoreGraphics QuartzCore PhotosUI
+IconsCacheChanger_CFLAGS = -fobjc-arc -O2 -Wall
+IconsCacheChanger_CODESIGN_FLAGS = -Sentitlements.plist
+IconsCacheChanger_INSTALL_PATH = /Applications
+
+include $(THEOS_MAKE_PATH)/application.mk
+
+tipa: stage
 	@rm -rf build
-	@mkdir -p $(BUNDLE_DIR)
-	xcrun --sdk iphoneos clang \
-		-arch arm64 \
-		-isysroot "$(SDK_PATH)" \
-		-miphoneos-version-min=14.0 \
-		-fobjc-arc \
-		-O2 -Wall \
-		-framework UIKit \
-		-framework Foundation \
-		-framework CoreGraphics \
-		-framework QuartzCore \
-		-framework PhotosUI \
-		$(SOURCES) \
-		-o "$(BUNDLE_DIR)/$(APP_NAME)"
-	cp Info.plist "$(BUNDLE_DIR)/Info.plist"
-	ldid -Sentitlements.plist "$(BUNDLE_DIR)/$(APP_NAME)"
-	cd build && zip -qr "$(APP_NAME)-POC.ipa" Payload
-	cp "build/$(APP_NAME)-POC.ipa" "build/$(APP_NAME)-POC.tipa"
-	@echo "Built build/$(APP_NAME)-POC.ipa and build/$(APP_NAME)-POC.tipa"
-
-clean:
-	rm -rf build
+	@mkdir -p build/Payload
+	@cp -R "$(THEOS_STAGING_DIR)/Applications/$(APPLICATION_NAME).app" build/Payload/
+	@cd build && zip -qr "$(APPLICATION_NAME)-POC.ipa" Payload
+	@cp "build/$(APPLICATION_NAME)-POC.ipa" "build/$(APPLICATION_NAME)-POC.tipa"
+	@echo "Built build/$(APPLICATION_NAME)-POC.ipa and build/$(APPLICATION_NAME)-POC.tipa"
