@@ -1,0 +1,33 @@
+name: Build TrollStore IPA POC
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install ldid
+        run: brew install ldid
+
+      - name: Build & sign TrollStore IPA/TIPA
+        run: make ipa
+
+      - name: Verify embedded entitlements
+        run: ldid -e build/Payload/IconsCacheChanger.app/IconsCacheChanger
+
+      - name: Upload IPA & TIPA artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: IconsCacheChanger-POC
+          path: |
+            build/IconsCacheChanger-POC.ipa
+            build/IconsCacheChanger-POC.tipa
