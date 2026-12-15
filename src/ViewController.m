@@ -7,7 +7,7 @@ static NSString * const kTargetBundleID = @"com.apple.mobilesafari";
 
 @interface ViewController () <PHPickerViewControllerDelegate>
 @property (nonatomic, strong) UIImageView *currentIconView;
-@property (nonatomic, strong) UIImageView *newIconView;
+@property (nonatomic, strong) UIImageView *replacementIconView;
 @property (nonatomic, strong) UILabel *statusLabel;
 @property (nonatomic, strong) UITextView *logView;
 @property (nonatomic, strong) UIImage *selectedReplacementImage;
@@ -91,15 +91,15 @@ static NSString * const kTargetBundleID = @"com.apple.mobilesafari";
     [self.currentIconView.widthAnchor constraintEqualToConstant:80].active = YES;
     [self.currentIconView.heightAnchor constraintEqualToConstant:80].active = YES;
 
-    self.newIconView = [[UIImageView alloc] initWithImage:self.selectedReplacementImage];
-    self.newIconView.contentMode = UIViewContentModeScaleAspectFit;
-    self.newIconView.layer.cornerRadius = 18;
-    self.newIconView.clipsToBounds = YES;
-    [self.newIconView.widthAnchor constraintEqualToConstant:80].active = YES;
-    [self.newIconView.heightAnchor constraintEqualToConstant:80].active = YES;
+    self.replacementIconView = [[UIImageView alloc] initWithImage:self.selectedReplacementImage];
+    self.replacementIconView.contentMode = UIViewContentModeScaleAspectFit;
+    self.replacementIconView.layer.cornerRadius = 18;
+    self.replacementIconView.clipsToBounds = YES;
+    [self.replacementIconView.widthAnchor constraintEqualToConstant:80].active = YES;
+    [self.replacementIconView.heightAnchor constraintEqualToConstant:80].active = YES;
 
     [previewRow addArrangedSubview:[self wrapPreview:self.currentIconView title:@"Current Cache"]];
-    [previewRow addArrangedSubview:[self wrapPreview:self.newIconView title:@"New Icon"]];
+    [previewRow addArrangedSubview:[self wrapPreview:self.replacementIconView title:@"New Icon"]];
 
     [NSLayoutConstraint activateConstraints:@[
         [previewRow.topAnchor constraintEqualToAnchor:previewCard.topAnchor constant:16],
@@ -247,7 +247,7 @@ static NSString * const kTargetBundleID = @"com.apple.mobilesafari";
             if ([object isKindOfClass:[UIImage class]]) {
                 dispatch_async(dispatch_get_main_queue(), ^{
                     self.selectedReplacementImage = (UIImage *)object;
-                    self.newIconView.image = self.selectedReplacementImage;
+                    self.replacementIconView.image = self.selectedReplacementImage;
                     [self appendLog:@"[OK] Selected custom image from Photos.\n"];
                 });
             }
