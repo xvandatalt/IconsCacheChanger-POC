@@ -48,23 +48,28 @@ typedef struct {
     }
 
     Class ISIconClass = NSClassFromString(@"ISIcon");
-    if (!ISIconClass) {
-        [log appendString:@"[ERR] ISIcon class not found\n"];
-        return nil;
-    }
-
+    Class ISBundleIconClass = NSClassFromString(@"ISBundleIcon");
     SEL initSel = NSSelectorFromString(@"initWithBundleIdentifier:");
-    if (![ISIconClass instancesRespondToSelector:initSel]) {
-        [log appendString:@"[ERR] ISIcon does not respond to initWithBundleIdentifier:\n"];
-        return nil;
-    }
 
-    id icon = ((id (*)(id, SEL, id))objc_msgSend)([ISIconClass alloc], initSel, bundleID);
+    id icon = nil;
+    if (ISIconClass) {
+        id placeholder = [ISIconClass alloc];
+        [log appendFormat:@"[INFO] [ISIcon alloc] -> %@\n", NSStringFromClass([placeholder class])];
+        if ([placeholder respondsToSelector:initSel]) {
+            icon = ((id (*)(id, SEL, id))objc_msgSend)(placeholder, initSel, bundleID);
+        }
+    }
+    if (!icon && ISBundleIconClass) {
+        id placeholder = [ISBundleIconClass alloc];
+        if ([placeholder respondsToSelector:initSel]) {
+            icon = ((id (*)(id, SEL, id))objc_msgSend)(placeholder, initSel, bundleID);
+        }
+    }
     if (!icon) {
-        [log appendFormat:@"[ERR] [[ISIcon alloc] initWithBundleIdentifier:@\"%@\"] returned nil\n", bundleID];
+        [log appendFormat:@"[ERR] Failed to instantiate ISIcon/ISBundleIcon for %@\n", bundleID];
         return nil;
     }
-    [log appendFormat:@"[OK] Created ISIcon: %@\n", NSStringFromClass([icon class])];
+    [log appendFormat:@"[OK] Created icon: %@ (%@)\n", NSStringFromClass([icon class]), icon];
 
     // Ensure at least the standard home screen icon is cached if missing
     Class ISImageDescriptorClass = NSClassFromString(@"ISImageDescriptor");
@@ -79,16 +84,34 @@ typedef struct {
         }
     }
 
-    SEL digestSel = NSSelectorFromString(@"digest");
-    if ([icon respondsToSelector:digestSel]) {
-        id digest = ((id (*)(id, SEL))objc_msgSend)(icon, digestSel);
-        if ([digest isKindOfClass:[NSUUID class]]) {
-            [log appendFormat:@"[OK] [ISIcon digest] = %@\n", [(NSUUID *)digest UUIDString]];
-            return (NSUUID *)digest;
+    // Try digest / _digest / _identity.digest
+    NSArray<NSString *> *digestSels = @[@"digest", @"_digest", @"UUID", @"_UUID"];
+    for (NSString *selName in digestSels) {
+        SEL s = NSSelectorFromString(selName);
+        if ([icon respondsToSelector:s]) {
+            id val = ((id (*)(id, SEL))objc_msgSend)(icon, s);
+            if ([val isKindOfClass:[NSUUID class]]) {
+                [log appendFormat:@"[OK] [icon %@] = %@\n", selName, [(NSUUID *)val UUIDString]];
+                return (NSUUID *)val;
+            }
         }
     }
 
-    [log appendString:@"[WARN] [ISIcon digest] unavailable or not NSUUID\n"];
+    SEL idSel = NSSelectorFromString(@"_identity");
+    if ([icon respondsToSelector:idSel]) {
+        id ident = ((id (*)(id, SEL))objc_msgSend)(icon, idSel);
+        [log appendFormat:@"[INFO] _identity = %@\n", ident];
+        SEL dSel = NSSelectorFromString(@"digest");
+        if (ident && [ident respondsToSelector:dSel]) {
+            id val = ((id (*)(id, SEL))objc_msgSend)(ident, dSel);
+            if ([val isKindOfClass:[NSUUID class]]) {
+                [log appendFormat:@"[OK] [_identity digest] = %@\n", [(NSUUID *)val UUIDString]];
+                return (NSUUID *)val;
+            }
+        }
+    }
+
+    [log appendString:@"[WARN] Could not extract NSUUID digest from icon\n"];
     return nil;
 }
 
